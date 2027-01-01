@@ -25,6 +25,18 @@ export function randomLettersScore(value: string): 0 | 2 | 3 {
   return 0
 }
 
+/**
+ * Scores keyboard mashing such as "fsjhdjhksjihusb" by its longest run of consonants.
+ * 3 = certain, 2 = borderline, 0 = fine. Real names reach 7 ("Hirschsprung"), so 6 and 7
+ * only flag. Y counts as a vowel, and accents are stripped first.
+ */
+export function mashingScore(value: string): 0 | 2 | 3 {
+  const plain = value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const runs = plain.match(/[bcdfghjklmnpqrstvwxz]+/g) ?? []
+  const longest = Math.max(0, ...runs.map((run) => run.length))
+  return longest >= 8 ? 3 : longest >= 6 ? 2 : 0
+}
+
 export function checkSpam(lead: Record<string, unknown>): SpamVerdict {
   const text = (key: string) => String(lead[key] ?? '').trim()
   const reasons: string[] = []
@@ -39,6 +51,10 @@ export function checkSpam(lead: Record<string, unknown>): SpamVerdict {
   if (text(HONEYPOT_FIELD)) add(3, 'hidden field filled in')
   add(randomLettersScore(text('Name')), 'name looks like random letters')
   add(randomLettersScore(text('Message')), 'message looks like random letters')
+
+  add(mashingScore(text('Name')), 'name looks like keyboard mashing')
+  // Messages can hold part numbers or abbreviations, so mashing there only flags by itself.
+  if (mashingScore(text('Message'))) add(2, 'message looks like keyboard mashing')
 
   // Could be a real person leaving a callback number, so this only flags by itself.
   if (/^\d{6,}$/.test(text('Message'))) add(2, 'message is only digits')
