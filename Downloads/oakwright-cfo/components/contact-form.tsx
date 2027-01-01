@@ -4,17 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Check } from 'lucide-react'
 import { BrandButton } from '@/components/brand-button'
+import { revenueBands, trades } from '@/lib/lead-options'
 import { HONEYPOT_FIELD } from '@/lib/spam'
-
-const trades = ['HVAC', 'Plumbing', 'Electrical', 'Roofing', 'Remodeling', 'Other']
-
-const revenueBands = [
-  'Under $2.5M',
-  '$2.5M–$5M',
-  '$5M–$10M',
-  '$10M–$20M',
-  '$20M+',
-]
 
 const fieldClass =
   'h-12 w-full rounded-sm border border-border bg-background px-4 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-foreground focus:ring-2 focus:ring-foreground/10'
