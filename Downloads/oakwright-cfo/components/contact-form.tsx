@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Check } from 'lucide-react'
 import { BrandButton } from '@/components/brand-button'
+import { HONEYPOT_FIELD } from '@/lib/spam'
 
 const trades = ['HVAC', 'Plumbing', 'Electrical', 'Roofing', 'Remodeling', 'Other']
 
@@ -31,12 +32,19 @@ type LeadPayload = {
   Message?: string
   source: string
   submittedAt: string
+  fillMs?: number
+  [HONEYPOT_FIELD]?: string
 }
 
 export function ContactForm() {
   const [submitted, setSubmitted] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const shownAt = useRef<number | null>(null)
+
+  useEffect(() => {
+    shownAt.current = Date.now()
+  }, [])
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -58,6 +66,11 @@ export function ContactForm() {
 
     const message = String(data.get('Message') ?? '').trim()
     if (message) payload.Message = message
+
+    // Spam signals, checked in lib/spam.ts
+    if (shownAt.current !== null) payload.fillMs = Date.now() - shownAt.current
+    const trap = String(data.get(HONEYPOT_FIELD) ?? '').trim()
+    if (trap) payload[HONEYPOT_FIELD] = trap
 
     try {
       const endpoint = process.env.NEXT_PUBLIC_N8N_WEBHOOK_URL || '/api/leads'
@@ -113,6 +126,18 @@ export function ContactForm() {
             transition={{ duration: 0.45, ease }}
             className="flex flex-col gap-6"
           >
+            {/* Spam trap: hidden from people and screen readers, bots fill it in */}
+            <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+              <input
+                type="text"
+                name={HONEYPOT_FIELD}
+                tabIndex={-1}
+                autoComplete="off"
+                data-1p-ignore
+                data-lpignore="true"
+              />
+            </div>
+
             <div>
               <label htmlFor="Name" className={labelClass}>
                 Full Name

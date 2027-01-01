@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { checkSpam } from '@/lib/spam'
 
 /**
  * Accepts the contact form payload and emails it via Resend.
@@ -29,6 +30,13 @@ export async function POST(request: Request) {
     }
   }
 
+  const spam = checkSpam(lead)
+  if (spam.action === 'block') {
+    // Answer as if it worked so the bot has nothing to adapt to. The log keeps the lead recoverable.
+    console.warn('[leads] Blocked as spam:', spam.reasons.join(', '), lead)
+    return NextResponse.json({ ok: true, sent: true }, { status: 200 })
+  }
+
   const apiKey = process.env.RESEND_API_KEY
   const to = (process.env.CONTACT_EMAIL || '').split(',').map((s) => s.trim()).filter(Boolean)
 
@@ -46,6 +54,7 @@ export async function POST(request: Request) {
     ['Message', lead.Message],
     ['Source', lead.source],
     ['Submitted', lead.submittedAt],
+    ['Possible spam', spam.reasons.join(', ')],
   ]
   const filled = fields.filter(([, v]) => String(v ?? '').trim() !== '')
   const rows = filled
@@ -65,7 +74,7 @@ export async function POST(request: Request) {
         from: process.env.CONTACT_FROM_EMAIL || 'Oakwright CFO Website <website@oakwrightcfo.com>',
         to,
         reply_to: String(lead.Email).trim(),
-        subject: `New website inquiry: ${String(lead.Name).trim()} (${String(lead.Industry).trim()})`,
+        subject: `${spam.action === 'flag' ? '[Possible spam] ' : ''}New website inquiry: ${String(lead.Name).trim()} (${String(lead.Industry).trim()})`,
         html: `<p style="font-family:Arial,sans-serif;font-size:14px">New inquiry from <b>oakwrightcfo.com</b>. Reply to this email to respond directly.</p><table style="font-family:Arial,sans-serif;font-size:14px">${rows}</table>`,
         text: `New inquiry from oakwrightcfo.com\n\n${text}`,
       }),
